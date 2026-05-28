@@ -5,36 +5,57 @@ import { ENDPOINTS } from '../../../shared/endpoints';
 export interface InitiateRecoveryPayload {
   universityId: string;
   newDevicePublicKey: string;
+  compromisedStudentId?: string;
+  proposedNewPublicKey?: string;
 }
 
 export interface InitiateRecoveryResponse {
-  status: 'success' | 'error';
-  message: string;
-  data?: {
-    recoveryId: string;
-    requiredApprovals: number;
-    currentApprovals: number;
+  status: string;
+  data: {
+    recoveryTrackingId: string;
+    compromisedStudentId: string;
+    challengeStatus: string;
+    expirationWindowTimestamp: string;
   };
 }
 
 export interface RecoveryStatusResponse {
-  status: 'success' | 'error';
-  message: string;
-  data?: {
-    recoveryId: string;
-    requiredApprovals: number;
-    currentApprovals: number;
-    isApproved: boolean;
-    accessToken?: string; // Issued upon full approval
-    did?: string;
+  status: string;
+  data: {
+    recoveryTrackingId: string;
+    compromisedStudentId: string;
+    proposedNewPublicKey: string;
+    currentApprovalCount: number;
+    requiredApprovalsCount: number;
+    currentChallengeLifecycleState: string;
   };
 }
 
-export interface GuardianInfo {
-  guardianId: string;
-  name: string;
-  did: string;
-  status: 'PENDING_GUARDIAN_ACCEPTANCE' | 'ACTIVE';
+export interface GuardianRegistrationResponse {
+  status: string;
+  data: {
+    walletOwnerId: string;
+    registeredGuardianId: string;
+    totalActiveGuardians: number;
+    requiredSignaturesQuorum: number;
+  };
+}
+
+export interface ActiveDutyItemRow {
+  recoveryTrackingId: string;
+  compromisedStudentId: string;
+  proposedNewPublicKey: string;
+  timestampInitiated: string;
+}
+
+export interface GuardianDutyQueueResponse {
+  status: string;
+  data: {
+    content: ActiveDutyItemRow[];
+    page: number;
+    totalPages: number;
+    totalElements: number;
+  };
 }
 
 /**
@@ -54,11 +75,11 @@ export const GuardianRecoveryService = {
       setTimeout(() => {
         resolve({
           status: 'success',
-          message: 'Recovery initiated. Awaiting Guardian approvals.',
           data: {
-            recoveryId: 'rec_9981',
-            requiredApprovals: 3,
-            currentApprovals: 0
+            recoveryTrackingId: 'rec_9981',
+            compromisedStudentId: payload.universityId,
+            challengeStatus: 'AWAITING_GUARDIANS',
+            expirationWindowTimestamp: new Date(Date.now() + 3600000).toISOString()
           }
         });
       }, 1500);
@@ -76,12 +97,13 @@ export const GuardianRecoveryService = {
       setTimeout(() => {
         resolve({
           status: 'success',
-          message: 'Recovery status fetched.',
           data: {
-            recoveryId,
-            requiredApprovals: 3,
-            currentApprovals: 2,
-            isApproved: false
+            recoveryTrackingId: recoveryId,
+            compromisedStudentId: '21110483',
+            proposedNewPublicKey: '0x04abc123def456...',
+            currentApprovalCount: 2,
+            requiredApprovalsCount: 3,
+            currentChallengeLifecycleState: 'PENDING'
           }
         });
       }, 1000);
@@ -91,7 +113,7 @@ export const GuardianRecoveryService = {
   /**
    * Registers a new guardian for the student's identity.
    */
-  addGuardian: async (guardianUniversityId: string, relationshipType: string): Promise<{ status: string; data: GuardianInfo }> => {
+  addGuardian: async (guardianUniversityId: string, relationshipType: string): Promise<GuardianRegistrationResponse> => {
     // TODO: replace with real API call
     // Method & Path: POST ${ENDPOINTS.RECOVERY.GUARDIANS}
     
@@ -100,10 +122,10 @@ export const GuardianRecoveryService = {
         resolve({
           status: 'success',
           data: {
-            guardianId: `fac_${Math.floor(Math.random() * 9000) + 1000}`,
-            name: 'Dr. Laila Hassan',
-            did: 'did:ethr:0x987fed654...',
-            status: 'PENDING_GUARDIAN_ACCEPTANCE'
+            walletOwnerId: '21110483',
+            registeredGuardianId: guardianUniversityId,
+            totalActiveGuardians: 3,
+            requiredSignaturesQuorum: 2
           }
         });
       }, 1000);
@@ -127,7 +149,7 @@ export const GuardianRecoveryService = {
   /**
    * (Employee Role) Fetches pending recovery requests where the current user is a guardian.
    */
-  fetchGuardianDuties: async (): Promise<{ status: string; data: any[] }> => {
+  fetchGuardianDuties: async (): Promise<GuardianDutyQueueResponse> => {
     // TODO: replace with real API call
     // Method & Path: GET ${ENDPOINTS.RECOVERY.EMPLOYEE_DUTIES}
     
@@ -135,14 +157,19 @@ export const GuardianRecoveryService = {
       setTimeout(() => {
         resolve({
           status: 'success',
-          data: [
-            {
-              recoveryId: 'rec_9981',
-              requesterName: 'Zaid Hamdan',
-              requesterUniversityId: '21110483',
-              timestamp: new Date().toISOString()
-            }
-          ]
+          data: {
+            content: [
+              {
+                recoveryTrackingId: 'rec_9981',
+                compromisedStudentId: '21110483',
+                proposedNewPublicKey: '0x04abc123def456...',
+                timestampInitiated: new Date().toISOString()
+              }
+            ],
+            page: 0,
+            totalPages: 1,
+            totalElements: 1
+          }
         });
       }, 1000);
     });
@@ -151,7 +178,7 @@ export const GuardianRecoveryService = {
   /**
    * (Employee Role) Approves a recovery request for a peer/student.
    */
-  approveRecovery: async (recoveryId: string, signature: string): Promise<{ status: string }> => {
+  approveRecovery: async (recoveryId: string, guardianDid: string): Promise<{ status: string }> => {
     // TODO: replace with real API call
     // Method & Path: POST ${ENDPOINTS.RECOVERY.APPROVE_RECOVERY(recoveryId)}
     

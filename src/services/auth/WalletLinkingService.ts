@@ -3,7 +3,8 @@
 import { ENDPOINTS } from '../../../shared/endpoints';
 
 export interface WalletBindingPayload {
-  devicePublicKey: string;
+  universityId: string;
+  hardwareEnclavePublicKey: string;
   hardwareAttestation: string;
   signature: string;
 }
@@ -34,7 +35,7 @@ export const WalletLinkingService = {
     // Method & Path: POST ${ENDPOINTS.AUTH.BIND_DEVICE}
     // Headers: Authorization: Bearer <setupToken>
     
-    console.log(`[WalletLinkingService] Binding device with setupToken: ${setupToken.substring(0, 10)}... at ${ENDPOINTS.AUTH.BIND_DEVICE}`);
+    console.log(`[WalletLinkingService] Binding device for ${payload.universityId} with setupToken: ${setupToken.substring(0, 10)}... at ${ENDPOINTS.AUTH.BIND_DEVICE}`);
     
     return new Promise((resolve) => {
       setTimeout(() => {
@@ -45,7 +46,7 @@ export const WalletLinkingService = {
           data: {
             accessToken: 'eyJhbGciOiJIUzI1NiIsInR5c...',
             refreshToken: 'def456abc123...',
-            did: `did:ethr:${payload.devicePublicKey.substring(0, 10)}...`
+            did: `did:ethr:${payload.hardwareEnclavePublicKey.substring(0, 10)}...`
           }
         });
       }, 1500);
