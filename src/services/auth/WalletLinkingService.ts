@@ -1,6 +1,9 @@
 // src/services/auth/WalletLinkingService.ts
 
 import { ENDPOINTS } from '../../../shared/endpoints';
+import api from '../../../shared/auth/api-client';
+import { TokenStorage } from '../../../shared/auth/token-storage';
+import { MobileSecureStorage } from '../../utils/secure-storage';
 
 export interface WalletBindingPayload {
   universityId: string;
@@ -31,25 +34,32 @@ export const WalletLinkingService = {
    * @param payload The cryptographic data from the device's secure enclave.
    */
   bindDevice: async (setupToken: string, payload: WalletBindingPayload): Promise<WalletBindingResponse> => {
-    // TODO: replace with real API call
-    // Method & Path: POST ${ENDPOINTS.AUTH.BIND_DEVICE}
-    // Headers: Authorization: Bearer <setupToken>
-    
-    console.log(`[WalletLinkingService] Binding device for ${payload.universityId} with setupToken: ${setupToken.substring(0, 10)}... at ${ENDPOINTS.AUTH.BIND_DEVICE}`);
-    
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        // Mocking the success response as documented in docs/htu Coin Endpoits Mapping.md
-        resolve({
-          status: 'success',
-          message: 'Hardware key securely bound to identity.',
-          data: {
-            accessToken: 'eyJhbGciOiJIUzI1NiIsInR5c...',
-            refreshToken: 'def456abc123...',
-            did: `did:ethr:${payload.hardwareEnclavePublicKey.substring(0, 10)}...`
-          }
-        });
-      }, 1500);
-    });
+    try {
+      const response = await api.post(ENDPOINTS.AUTH.BIND_DEVICE, payload, {
+        headers: {
+          Authorization: `Bearer ${setupToken}`
+        }
+      });
+      
+      const responseData = response.data;
+      
+      // Assuming the response includes the tokens upon success
+      if (responseData.data && responseData.data.accessToken) {
+         await TokenStorage.saveAuthData(
+           responseData.data.accessToken,
+           responseData.data.refreshToken,
+           { did: responseData.data.did, universityId: payload.universityId },
+           MobileSecureStorage
+         );
+      }
+      
+      return responseData;
+    } catch (error: any) {
+      console.error('[WalletLinkingService] Bind device failed:', error?.response?.data || error.message);
+      return {
+        status: 'error',
+        message: error?.response?.data?.message || 'Failed to bind hardware device.'
+      };
+    }
   }
 };

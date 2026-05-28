@@ -4,6 +4,12 @@ import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import api, { setupAxiosInterceptors } from '../shared/auth/api-client';
+import { MobileSecureStorage } from './src/utils/secure-storage';
+
+// Initialize API interceptors for the mobile app
+setupAxiosInterceptors(api, MobileSecureStorage);
+
 // Navigators
 import AuthNavigator from './src/navigation/AuthNavigator';
 import StudentNavigator from './src/navigation/StudentNavigator';
